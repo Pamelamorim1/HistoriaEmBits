@@ -246,3 +246,16 @@ O acesso ao Painel Docente é realizado através do botão de cadeado na tela in
 6. **Consenso 2:** Todos devem votar `✅ Concordar` no aparelho para confirmar o posicionamento.
 7. **Monitore a Pontuação:** Cuidado com os erros consecutivos para não ativar o Desafio de Resgate!
 8. **Passe a Liderança:** A cada carta fixada, um novo líder assume o comando da rodada!
+
+---
+
+## 12. Tecnologias e Ferramentas Utilizadas no Desenvolvimento do APK
+
+Para transformar o **História em Bits** em um aplicativo Android instalável (`.apk`) com suporte a partidas offline e multiplayer em rede local, foram utilizadas as seguintes ferramentas técnicas:
+
+* **React Native & React:** Biblioteca e framework base para construir toda a interface do aplicativo (telas, modais, botões e animações) de forma nativa para Android.
+* **Expo:** Plataforma que simplifica o desenvolvimento, os testes no celular (via Expo Go) e o empacotamento de recursos nativos do aplicativo.
+* **EAS Build (Expo Application Services):** Serviço em nuvem configurado em `eas.json` (perfil `preview` com `buildType: "apk"`) responsável por compilar o código JavaScript/React Native e gerar o arquivo `.apk` final pronto para instalação direta nos aparelhos.
+* **Plugin Nativo de Rede Local (`withCleartextTraffic`):** Plugin de configuração Android (`expo/config-plugins`) que ativa a permissão `usesCleartextTraffic` no `AndroidManifest.xml`, permitindo que o APK se conecte a servidores locais via HTTP/WebSocket na mesma rede Wi-Fi ou roteador do celular.
+* **Node.js, Express & Socket.io:** Tecnologias utilizadas no servidor e no cliente (`socket.io-client`) para sincronizar salas, votos de consenso, rodadas e pontuação em tempo real entre os aparelhos conectados.
+* **AsyncStorage & TCP Socket (`@react-native-async-storage/async-storage` / `react-native-tcp-socket`):** Bibliotecas para salvar preferências localmente no dispositivo e dar suporte à comunicação em rede no APK compilado.

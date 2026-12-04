@@ -502,7 +502,7 @@ io.on('connection', (socket) => {
     }
   }
 
-  // 5. Submeter Ano Decimal (Apenas Líder)
+  // 5. Submeter Ano Decimal (Apenas Líder - Requer Consenso da Equipe)
   socket.on('submit_year', ({ roomId, binaryString, guessedYear, playerId }) => {
     const cleanRoomId = (roomId || socket.roomId || '').trim().toUpperCase();
     const room = rooms.get(cleanRoomId);
@@ -512,7 +512,32 @@ io.on('connection', (socket) => {
       return socket.emit('error_message', 'Apenas o Líder da rodada pode submeter palpites.');
     }
 
-    executeYearSubmission(room, binaryString, guessedYear);
+    if (room.timelineProposal) return;
+
+    const connectedPlayers = room.players.filter((p) => p.connected !== false);
+    if (connectedPlayers.length <= 1) {
+      return executeYearSubmission(room, binaryString, guessedYear);
+    }
+
+    const currentLeader = room.players[room.leaderIndex] || { name: 'Equipe' };
+    const votes = {};
+    votes[currentLeader.id] = true;
+
+    room.timelineProposal = {
+      type: 'year_verification',
+      binaryString,
+      guessedYear,
+      proposerId: currentLeader.id,
+      proposerName: currentLeader.name,
+      cardTitle: room.currentCard?.titulo,
+      cardYear: guessedYear,
+      votes,
+    };
+
+    io.to(room.id).emit('timeline_proposal_updated', {
+      proposal: room.timelineProposal,
+      room: sanitizeRoomState(room),
+    });
   });
 
   // 6. Decisão Crítica do 3º Erro (Apenas Líder)
@@ -758,7 +783,11 @@ io.on('connection', (socket) => {
     if (!room || !room.timelineProposal) return;
     const proposal = room.timelineProposal;
     room.timelineProposal = null;
-    executeTimelinePlacement(room, proposal.insertIndex);
+    if (proposal.type === 'year_verification') {
+      executeYearSubmission(room, proposal.binaryString, proposal.guessedYear);
+    } else {
+      executeTimelinePlacement(room, proposal.insertIndex);
+    }
   }
 
   // 7. Propor Posicionamento na Linha do Tempo (Requer Consenso de Todos os Conectados)
@@ -827,7 +856,10 @@ io.on('connection', (socket) => {
     if (!voter) return;
 
     if (!accept) {
-      const rejectedMsg = `A proposta de posicionamento foi recusada por ${voter.name}. Conversem em grupo e cheguem a um novo consenso!`;
+      const isVerif = room.timelineProposal.type === 'year_verification';
+      const rejectedMsg = isVerif
+        ? `A proposta de verificação do ano foi recusada por ${voter.name}. Conversem em grupo e cheguem a um novo consenso!`
+        : `A proposta de posicionamento foi recusada por ${voter.name}. Conversem em grupo e cheguem a um novo consenso!`;
       room.timelineProposal = null;
       return io.to(room.id).emit('timeline_proposal_rejected', {
         message: rejectedMsg,
@@ -857,9 +889,13 @@ io.on('connection', (socket) => {
     const room = rooms.get(cleanRoomId);
     if (!room || !room.timelineProposal) return;
 
+    const cancelMsg =
+      room.timelineProposal.type === 'year_verification'
+        ? 'Proposta de verificação cancelada pela equipe.'
+        : 'Proposta de posicionamento cancelada pela equipe.';
     room.timelineProposal = null;
     io.to(room.id).emit('timeline_proposal_cancelled', {
-      message: 'Proposta de posicionamento cancelada pela equipe.',
+      message: cancelMsg,
       room: sanitizeRoomState(room),
     });
   });
